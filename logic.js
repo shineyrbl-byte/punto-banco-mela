@@ -1,0 +1,12 @@
+// Punto Banco (baccarat) with pretend points. The rules for the third card are fixed, so nobody has to think, only to hope.
+export const SUITS = ['♠', '♥', '♦', '♣'], FACES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const deck = (r = Math.random, n = 8) => { const d = []; for (let k = 0; k < n; k++) for (let s = 0; s < 4; s++) for (let f = 0; f < 13; f++) d.push({ s, f }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
+export const worth = (c) => (c.f >= 9 ? 0 : c.f + 1), total = (h) => h.reduce((a, c) => a + worth(c), 0) % 10;
+// Does the bank take a third card? t: its total, p: worth of the player's third card (null if there was none).
+export function bankDraws(t, p) { if (p === null) return t <= 5; if (t <= 2) return true; if (t === 3) return p !== 8; if (t === 4) return p >= 2 && p <= 7; if (t === 5) return p >= 4 && p <= 7; if (t === 6) return p === 6 || p === 7; return false; }
+export function deal(d) { const me = [d.pop()], he = [d.pop()]; me.push(d.pop()); he.push(d.pop()); const a = total(me), b = total(he); let why = ''; if (a >= 8 || b >= 8) why = 'An 8 or 9 at once. No more cards.'; else { let p = null; if (a <= 5) { const c = d.pop(); me.push(c); p = worth(c); why = `Ram has ${a}: he takes a card.`; } else why = `Ram has ${a}: he stands.`; if (bankDraws(b, p)) { he.push(d.pop()); why += ` Shyam has ${b}: he takes one too.`; } else why += ` Shyam has ${b}: he stands.`; } const x = total(me), y = total(he); return { ram: me, shyam: he, x, y, win: x > y ? 'ram' : y > x ? 'shyam' : 'tie', why, pair: [me[0].f === me[1].f, he[0].f === he[1].f] }; }
+// What comes back for a bet, the bet included. Shyam (the bank) pays 5% less; in a tie, bets on the two come back.
+export const PAY = { ram: 1, shyam: 0.95, tie: 8 };
+export const back = (on, n, win) => (on === win ? n + n * PAY[on] : win === 'tie' ? n : 0);
+export const start = (r = Math.random) => ({ r, d: deck(r), chips: 500, round: 0, list: [], done: false });
+export function play(g, bets) { const sum = Object.values(bets).reduce((a, b) => a + b, 0); if (g.done || !sum || sum > g.chips || Object.values(bets).some((n) => n < 0 || n % 10)) return null; if (g.d.length < 12) g.d = deck(g.r); g.chips -= sum; const h = deal(g.d); let b = 0; for (const k in bets) b += back(k, bets[k], h.win); b = Math.round(b * 2) / 2; g.chips += b; g.round++; g.list.push(h.win); if (g.round >= 20 || g.chips < 10) g.done = true; return { ...h, back: b, sum }; }
